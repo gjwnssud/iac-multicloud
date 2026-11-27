@@ -109,10 +109,11 @@ iac-multicloud/
 
 - **Proxmox 홈서버(10.77.0.100)**: 템플릿 9000, k3s VM(.122, 노드명 `hzn`, datastore `local-lvm`), k3s + 레지스트리 + ArgoCD, `root-proxmox.yaml` 적용 후 샘플 앱 Healthy (2026-10-18). self-hosted runner 설치와 `CI_ENVIRONMENTS=["proxmox"]` deploy job(ansible) success, 이미지 빌드 자동화(2026-10-20)까지 확인했다. 단, 이미지 빌드 자동화는 지금은 교체된 이전 방식으로 검증한 것이다.
 - **범용 서버(2026-11-26)**: CT 템플릿 9100(Ubuntu 26.04 + docker + compose + git, unprivileged + nesting/keyctl) 플레이북 실행 성공, `proxmox-servers`로 CT 1대(106) 생성, `tofu plan` No changes.
+- **앱 자동 배포 end-to-end (2026-11-27)**: `hznlabs/hello-nestjs`(private, topic `hznlabs-app`, `examples/sample-hello-nestjs` 기반)에 push → organization 러너가 빌드·레지스트리 push → 앱 저장소에 태그 커밋 → ArgoCD ApplicationSet이 발견해 배포 → 응답 확인. 코드 수정 후 push만으로 새 태그로 롤링 업데이트되는 것까지 확인했다.
 - 이 호스트는 root SSH 로그인을 막아 두어 플레이북은 `-u hzn -K`(sudo 비밀번호)로 실행한다.
 - 과거 `lima`(macOS) 환경은 end-to-end 검증 후 Proxmox로 방향을 바꾸면서 2026-10-18에 코드·러너·VM을 모두 제거했다 (git 이력 `2c44deb` 이전에서 복구 가능).
 
-### 2026-11-27 구조 개편 (아직 실환경 미검증)
+### 2026-11-27 구조 개편 (proxmox에서 검증 완료)
 
 - 앱 배포를 ApplicationSet(SCM Provider)으로 교체: `hznlabs` organization에서 topic `hznlabs-app` + `deploy/values-{env}.yaml`이 있는 저장소를 자동 발견.
 - 범용 chart `charts/app`, 앱 저장소용 재사용 workflow `build-app-image.yml`(앱 저장소 자신에 이미지 태그 커밋, 별도 토큰 불필요), `build-one.sh` 분리.
@@ -122,7 +123,13 @@ iac-multicloud/
 
 ### 다음 할 일
 
-- [ ] **앱 배포 구조 실환경 검증**: (1) `argocd` 네임스페이스에 `github-token` Secret 생성 (2) `hznlabs` organization 러너 설치 (PAT 권한: fine-grained는 organization의 `Self-hosted runners` 읽기/쓰기, classic은 `admin:org`. Runner group이 public 저장소를 허용하는지 확인) (3) `examples/sample-hello-nestjs`로 앱 저장소를 만들어 topic 부여 후 push → ArgoCD 배포 확인. 구 샘플 Application이 prune되면 finalizer가 없어 워크로드가 남을 수 있으므로 `kubectl delete ns sample-hello-nestjs`로 정리한다. 절차는 `docs/adding-an-app.md`.
+- [x] **앱 배포 구조 실환경 검증 완료 (2026-11-27)**. 실제로 겪은 문제와 해결(앱을 추가할 때 같은 문제가 반복될 수 있다):
+  - ApplicationSet의 `cloneProtocol` 기본값이 ssh라 토큰(HTTPS)만 있는 클러스터에서 clone이 실패한다 → `cloneProtocol: https` 지정.
+  - `github-token`은 저장소 **목록 조회**용, private 저장소 **clone**에는 별도로 `repo-creds-hznlabs` Secret이 필요하다. 토큰이 저장소를 못 보면 오류 없이 `0 applications`만 나온다.
+  - 전역 gitignore가 `deploy/`를 제외해 `git add`가 조용히 건너뛴다 → 앱 저장소 `.gitignore`에 `!deploy/`(템플릿에 포함).
+  - 템플릿 복사 시 `.github/`, `.dockerignore`, `.gitignore` 숨김 파일이 빠지기 쉽다 → `cp -R 원본/. 대상/`.
+  - organization 러너 등록 PAT는 fine-grained `Self-hosted runners`를 **Read and write**로 줘야 한다 (Read만이면 403).
+- [ ] **proxmox tofu state 관리**: `opentofu/environments/proxmox/`의 tfstate/tfvars는 gitignore된 로컬 파일이라 컴퓨터마다 사본이 갈라질 수 있다. 같은 환경을 두 컴퓨터에서 apply하지 않는다. 원격 state(MinIO/S3) 도입이 근본 해결이다.
 - [ ] 범용 서버 안에서 `docker run hello-world` 확인 (사용자 확인 후 진행)
 - [ ] `opentofu/bootstrap/{aws,gcp,azure}` 실제 apply (원격 tfstate 백엔드). 실비용과 전역 유일 이름이 걸려 있어 **사용자가 직접 실행**한다. Claude가 자동으로 apply하지 않는다.
 - [ ] GitHub Actions 클라우드 자격증명 등록 (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `GCP_SERVICE_ACCOUNT_KEY`, `AZURE_CREDENTIALS`)과 vars(`ALLOWED_SSH_CIDRS`, `AWS_AMI_ID`, `GCP_PROJECT_ID`, `TF_STATE_*`). 이미 등록된 것은 `SSH_PRIVATE_KEY`, `SSH_USERNAME`이다. `CI_ENVIRONMENTS`는 러너가 준비된 환경만 지정한다.
