@@ -13,4 +13,5 @@ jobs:
     uses: <owner>/<infra-repo>/.github/workflows/build-app-image.yml@main
     with:
       environment: proxmox
+      runs_on: '["self-hosted","proxmox"]'   # 이 사이트의 러너 라벨 (필수)
       infra_repo: <owner>/<infra-repo>

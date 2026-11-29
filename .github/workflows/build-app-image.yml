@@ -10,7 +10,7 @@ name: Build App Image (reusable)
 # 전제:
 #   - 앱 저장소에 Dockerfile, deploy/values-<env>.yaml(배포 설정), topic "hznlabs-app" 이 있다
 #   - 호출하는 job에 permissions: contents: write 가 있다 (태그 커밋 push용, 별도 토큰 불필요)
-#   - 해당 organization에 self-hosted runner가 등록돼 있다
+#   - 호출 측이 runs_on(러너 라벨)을 지정한다. 해당 organization에 그 라벨의 self-hosted runner가 등록돼 있다
 #     (ansible-playbook ... --tags github-runner -e github_runner_repo=<org> -e github_runner_build_tools_enabled=true)
 #   - 이미지 이름과 k8s 이름은 앱 저장소 이름을 쓴다 (소문자, 숫자, 하이픈)
 #
@@ -37,10 +37,9 @@ on:
         type: string
         default: "."
       runs_on:
-        description: 러너 라벨 (JSON 배열 문자열)
-        required: false
+        description: 러너 라벨 (JSON 배열 문자열, 예 '["self-hosted","proxmox"]'). 사이트마다 다르므로 기본값 없이 호출 측이 지정한다
+        required: true
         type: string
-        default: '["self-hosted","proxmox"]'
     secrets:
       infra_token:
         description: 인프라 저장소가 private일 때만 필요 (읽기 전용 토큰)

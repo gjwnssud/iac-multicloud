@@ -96,10 +96,11 @@ jobs:
     uses: gjwnssud/iac-multicloud/.github/workflows/build-app-image.yml@main
     with:
       environment: proxmox
+      runs_on: '["self-hosted","proxmox"]'
       infra_repo: gjwnssud/iac-multicloud
 ```
 
-별도 토큰은 필요 없다. push하면 organization 러너가 이미지를 빌드해
+`runs_on`은 이 사이트의 러너 라벨(JSON 배열 문자열)이고 기본값이 없어 반드시 지정해야 한다. 별도 토큰은 필요 없다. push하면 organization 러너가 이미지를 빌드해
 `<k3s서버IP>:5000/<앱이름>:<git sha>`로 로컬 레지스트리에 올리고, 앱 저장소 자신의
 `deploy/values-<env>.yaml`에 이미지 태그를 커밋한다 (`.github/workflows/build-app-image.yml`,
 `.github/scripts/build-one.sh`). `@main` 대신 태그(`@v1`)로 고정하면 workflow 변경의 영향을 통제할 수 있다.
