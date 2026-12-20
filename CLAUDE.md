@@ -109,7 +109,7 @@ iac-multicloud/
 
 - **Proxmox 홈서버(10.77.0.100)**: 템플릿 9000, k3s VM(.122, 노드명 `hzn`, datastore `local-lvm`), k3s + 레지스트리 + ArgoCD, `root-proxmox.yaml` 적용 후 샘플 앱 Healthy (2026-10-18). self-hosted runner 설치와 `CI_ENVIRONMENTS=["proxmox"]` deploy job(ansible) success, 이미지 빌드 자동화(2026-10-20)까지 확인했다. 단, 이미지 빌드 자동화는 지금은 교체된 이전 방식으로 검증한 것이다.
 - **범용 서버(2026-11-26)**: CT 템플릿 9100(Ubuntu 26.04 + docker + compose + git, unprivileged + nesting/keyctl) 플레이북 실행 성공, `proxmox-servers`로 CT 1대(106) 생성, `tofu plan` No changes.
-- **CT 106 디스크 풀 사고(2026-12-20)**: party-server 컨테이너의 json-file 로그(요청당 info 로그)가 로테이션 없이 21GB까지 쌓여 rootfs가 100%가 됐다. 로그 truncate 후 복구. 재발 방지로 CT 템플릿에 `daemon.json`(50MB x 3)을 넣었다(기존 CT 106은 수동 적용, 템플릿은 재생성해야 반영). 앱 compose에도 `logging`을 명시했다. CT 106의 실제 디스크는 30GB지만 tfvars는 12GB로 둔다(필요할 때 Proxmox 웹UI로 늘림). tofu가 줄이지는 못하므로 `tofu plan`에서 diff가 나는지 apply 전에 확인한다.
+- **CT 106 디스크 풀 사고(2026-12-20)**: party-server 컨테이너의 json-file 로그(요청당 info 로그)가 로테이션 없이 21GB까지 쌓여 rootfs가 100%가 됐다. 로그 truncate 후 복구. 재발 방지로 CT 템플릿에 `daemon.json`(50MB x 3)을 넣고 9100을 재생성했다(2026-12-20, `pct destroy 9100` 후 플레이북 재실행, 106은 full clone이라 영향 없음. 기존 CT 106은 수동 적용). 앱 compose에도 `logging`을 명시했다. CT 106의 실제 디스크는 30GB지만 tfvars는 12GB로 둔다(필요할 때 Proxmox 웹UI로 늘림). tofu가 줄이지는 못하므로 `tofu plan`에서 diff가 나는지 apply 전에 확인한다.
 - **앱 자동 배포 end-to-end (2026-11-27)**: `hznlabs/hello-nestjs`(private, topic `hznlabs-app`, `examples/sample-hello-nestjs` 기반)에 push → organization 러너가 빌드·레지스트리 push → 앱 저장소에 태그 커밋 → ArgoCD ApplicationSet이 발견해 배포 → 응답 확인. 코드 수정 후 push만으로 새 태그로 롤링 업데이트되는 것까지 확인했다.
 - 이 호스트는 root SSH 로그인을 막아 두어 플레이북은 `-u hzn -K`(sudo 비밀번호)로 실행한다.
 - 과거 `lima`(macOS) 환경은 end-to-end 검증 후 Proxmox로 방향을 바꾸면서 2026-10-18에 코드·러너·VM을 모두 제거했다 (git 이력 `2c44deb` 이전에서 복구 가능).
