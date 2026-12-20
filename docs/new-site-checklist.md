@@ -60,12 +60,13 @@ EC2처럼 필요할 때 서버를 하나씩 코드로 만든다. k3s/ArgoCD는 �
 | 개념 | EC2 비유 | 이 저장소 |
 |---|---|---|
 | VM 템플릿 (9000) | AMI | `proxmox-template` 플레이북 (Ubuntu cloud image) |
-| CT 템플릿 (9100) | AMI | `proxmox-lxc-template` 플레이북 (Ubuntu 26.04 + docker + compose + git) |
+| CT 템플릿 (9100) | AMI | `proxmox-lxc-template` 플레이북 (Ubuntu 26.04 + docker + compose + git, docker 로그 로테이션 `daemon.json`) |
 | CPU/RAM/디스크 | instance type | `terraform.tfvars`의 서버별 `vcpu`/`memory_mb`/`disk_size_gb` (템플릿 값은 최소값일 뿐) |
 | 서버 생성 | launch instance | `vms`/`containers` map에 블록 추가 → `tofu apply` |
 
 - [ ] **A. CT 템플릿 생성** (1회): `cd ansible && ansible-playbook -i "<호스트>," -u root playbooks/proxmox-lxc-template.yml` (root SSH가 막힌 호스트는 `-u <계정> -K --private-key <키>`: `-K`(대문자)는 sudo 비밀번호, `-k`(소문자)는 SSH 비밀번호)
   - 이미 9100이 있으면 건너뛴다(멱등). 템플릿을 새로 만들려면 `pct destroy 9100` 후 재실행.
+  - 템플릿의 `/etc/docker/daemon.json`이 컨테이너 로그를 `max-size 50m` x `max-file 3`으로 제한한다 (변수 `proxmox_lxc_template_docker_log_max_size`/`_max_file`). 앱 compose의 `logging`이 같은 키를 지정하면 그쪽이 우선한다. 이미 만든 CT에는 반영되지 않으니 해당 서버의 `daemon.json`을 직접 고치고 컨테이너를 재생성한다. 없으면 로그가 무제한으로 커져 디스크를 채운다(2026-12 CT 106에서 21GB).
   - CT 안에서 docker가 돌도록 템플릿은 unprivileged + `nesting=1,keyctl=1`로 만든다. nesting 외 feature는 root@pam만 바꿀 수 있어 API 토큰을 쓰는 tofu가 아니라 이 플레이북에서 박아두고 clone이 상속한다.
   - **CT의 root 접속용 공개키는 템플릿에 심긴다** (기본: 플레이북을 실행하는 머신의 `~/.ssh/iac_multicloud_local.pub`, 다른 키는 `-e '{"proxmox_lxc_template_authorized_keys":["ssh-ed25519 ..."]}'`). Proxmox가 clone한 CT에는 tofu의 `ssh-public-keys`를 적용하지 않기 때문이다(`pct create` 때만 적용). 키를 바꾸려면 템플릿을 다시 만들어야 하고, 이미 만든 CT에는 반영되지 않는다. tfvars의 `ssh_public_key`/`extra_ssh_public_keys`는 VM 전용이다.
   - 템플릿 안에서 sshd가 host key 없이 뜨는지 실제로 시험한다 (ssh.service의 `sshd -t`가 키 재생성보다 먼저 실패하는 문제 방지).

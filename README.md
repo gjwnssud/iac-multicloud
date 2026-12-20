@@ -99,7 +99,7 @@ Proxmox는 템플릿 VM(9000)을 먼저 만들어야 한다. 순서는 [docs/new
 
 ## 범용 서버(VM/CT)만 만들기
 
-k3s 없이 서버만 필요하면 `opentofu/environments/proxmox-servers`의 `vms`/`containers` map에 한 줄을 추가하고 `tofu apply` 한다. CT 템플릿(9100)에는 Ubuntu 26.04, docker, compose, git이 들어 있다. 절차는 [docs/new-site-checklist.md](./docs/new-site-checklist.md)의 "범용 서버" 절에 있다.
+k3s 없이 서버만 필요하면 `opentofu/environments/proxmox-servers`의 `vms`/`containers` map에 한 줄을 추가하고 `tofu apply` 한다. CT 템플릿(9100)에는 Ubuntu 26.04, docker, compose, git이 들어 있고 docker 로그 로테이션(`daemon.json`, 50MB x 3)이 기본 적용된다. 절차는 [docs/new-site-checklist.md](./docs/new-site-checklist.md)의 "범용 서버" 절에 있다.
 
 ## 문서
 

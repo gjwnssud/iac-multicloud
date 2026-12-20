@@ -93,6 +93,27 @@
             apt-get update
       changed_when: true
 
+    # docker 패키지를 설치하면 데몬이 바로 뜨므로, 설정 파일을 설치 전에 둬서 처음부터 로테이션이 적용되게 한다.
+    - name: docker 로그 로테이션 설정 (/etc/docker/daemon.json)
+      ansible.builtin.command:
+        argv:
+          - pct
+          - exec
+          - "{{ proxmox_lxc_template_vmid }}"
+          - --
+          - bash
+          - -c
+          - |
+            set -e
+            install -d -m 755 /etc/docker
+            cat > /etc/docker/daemon.json <<'EOF'
+            {
+              "log-driver": "json-file",
+              "log-opts": { "max-size": "{{ proxmox_lxc_template_docker_log_max_size }}", "max-file": "{{ proxmox_lxc_template_docker_log_max_file }}" }
+            }
+            EOF
+      changed_when: true
+
     - name: docker + compose + git + sshd 설치
       ansible.builtin.command: >-
         pct exec {{ proxmox_lxc_template_vmid }} -- bash -c
